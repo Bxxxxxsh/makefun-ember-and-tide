@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember &amp; Tide — a lantern card duel</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Georgia, "Times New Roman", serif;
+    background: radial-gradient(1200px 700px at 50% -10%, #2b4a6b 0%, #16283e 45%, #0a1420 100%);
+    color: #f3e9d2; min-height: 100vh; overflow: hidden; user-select: none;
+  }
+  #sea { position: fixed; inset: 0; pointer-events: none; }
+  .lantern { position: absolute; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,196,96,.95) 0%, rgba(255,150,60,.35) 45%, rgba(255,150,60,0) 70%);
+    animation: drift 9s ease-in-out infinite alternate; }
+  @keyframes drift { from { transform: translateY(0); } to { transform: translateY(-26px); } }
+  #wrap { position: relative; max-width: 1180px; margin: 0 auto; padding: 18px 22px; }
+  header { display: flex; justify-content: space-between; align-items: baseline; }
+  h1 { font-size: 30px; letter-spacing: 3px; font-variant: small-caps; color: #ffd98a;
+       text-shadow: 0 2px 14px rgba(255,170,60,.45); }
+  #turnLabel { font-size: 15px; color: #bcd3e8; letter-spacing: 1px; }
+  .side { display: flex; align-items: center; gap: 18px; margin-top: 10px; }
+  .portrait { width: 74px; height: 74px; border-radius: 50%; flex: 0 0 auto;
+    display: grid; place-items: center; font-size: 38px;
+    background: radial-gradient(circle at 35% 30%, #ffe9bb, #d99a4e 60%, #8a5a24);
+    border: 3px solid #ffd98a; box-shadow: 0 6px 22px rgba(0,0,0,.5); }
+  .portrait.keeper { background: radial-gradient(circle at 35% 30%, #cfe6ff, #5d84ad 60%, #2c4a68);
+    border-color: #9fc6e8; }
+  .who { min-width: 210px; }
+  .who .name { font-size: 19px; letter-spacing: 1px; }
+  .bar { height: 16px; border-radius: 9px; background: rgba(255,255,255,.14);
+    border: 1px solid rgba(255,255,255,.35); overflow: hidden; margin-top: 5px; width: 210px; }
+  .bar > div { height: 100%; border-radius: 9px; transition: width .5s ease;
+    background: linear-gradient(90deg, #e2543e, #ff9a5c); }
+  .bar.keeper > div { background: linear-gradient(90deg, #3e7ac2, #7cc0ff); }
+  .hptext { font-size: 14px; color: #e8dcc0; margin-top: 3px; }
+  .shield { color: #9fd8ff; font-weight: bold; }
+  .hand { display: flex; gap: 10px; flex: 1; justify-content: center; min-height: 118px; align-items: flex-end; }
+  .back { width: 74px; height: 104px; border-radius: 10px; flex: 0 0 auto;
+    background: repeating-linear-gradient(45deg, #274b6e 0 8px, #1d3a57 8px 16px);
+    border: 2px solid #7fa8c9; display: grid; place-items: center; font-size: 30px; color: #ffd98a;
+    box-shadow: 0 8px 18px rgba(0,0,0,.45); transform: rotate(-2deg); }
+  .back:nth-child(even) { transform: rotate(2deg) translateY(4px); }
+  #table { margin: 8px 0; padding: 14px 18px; border-radius: 18px; min-height: 128px;
+    background: linear-gradient(180deg, rgba(94,58,32,.85), rgba(62,38,20,.92));
+    border: 2px solid #a97c46; box-shadow: inset 0 0 40px rgba(0,0,0,.55), 0 10px 30px rgba(0,0,0,.5);
+    display: flex; gap: 22px; align-items: center; }
+  #log { flex: 1; font-size: 16px; line-height: 1.5; color: #ffe9c4; min-height: 72px; }
+  #log .small { color: #cbb98f; }
+  .pile { text-align: center; font-size: 13px; color: #e6cf9f; }
+  .pile .stack { width: 62px; height: 88px; border-radius: 9px; margin: 0 auto 5px;
+    background: repeating-linear-gradient(-45deg, #6e3a27 0 8px, #572c1d 8px 16px);
+    border: 2px solid #d9a05c; display: grid; place-items: center; font-size: 26px; color: #ffd98a; }
+  #energy { font-size: 22px; letter-spacing: 3px; color: #ffd98a; min-width: 150px; text-align: center; }
+  #energy .dim { color: rgba(255,217,138,.25); }
+  #endTurn { font-family: inherit; font-size: 17px; letter-spacing: 1px; cursor: pointer;
+    padding: 13px 24px; border-radius: 12px; border: 2px solid #ffd98a;
+    background: linear-gradient(180deg, #b96a2c, #8a4a1c); color: #fff3da;
+    box-shadow: 0 6px 16px rgba(0,0,0,.45); }
+  #endTurn:hover:not(:disabled) { filter: brightness(1.15); }
+  #endTurn:disabled { opacity: .45; cursor: default; }
+  #myHand { display: flex; gap: 14px; justify-content: center; margin-top: 14px; min-height: 196px; }
+  .card { width: 146px; height: 196px; border-radius: 14px; padding: 10px 11px; cursor: pointer;
+    position: relative; flex: 0 0 auto; transition: transform .16s ease, box-shadow .16s ease;
+    border: 2px solid rgba(255,255,255,.55); box-shadow: 0 10px 24px rgba(0,0,0,.5);
+    display: flex; flex-direction: column; }
+  .card:hover { transform: translateY(-14px) rotate(-1deg); }
+  .card.playable { box-shadow: 0 0 0 2px #ffd98a, 0 14px 30px rgba(0,0,0,.55); }
+  .card.unplayable { filter: saturate(.45) brightness(.75); cursor: default; }
+  .card.unplayable:hover { transform: none; }
+  .card .cost { position: absolute; top: -11px; left: -11px; width: 34px; height: 34px;
+    border-radius: 50%; display: grid; place-items: center; font-size: 18px; font-weight: bold;
+    background: radial-gradient(circle at 35% 30%, #fff0c0, #e8a83c 65%, #a86f14);
+    color: #4a2f08; border: 2px solid #ffe9bb; }
+  .card .key { position: absolute; top: 6px; right: 9px; font-size: 12px; opacity: .75;
+    border: 1px solid rgba(255,255,255,.6); border-radius: 4px; padding: 0 4px; }
+  .card .art { font-size: 46px; text-align: center; margin: 8px 0 4px;
+    text-shadow: 0 4px 12px rgba(0,0,0,.45); }
+  .card .cname { font-size: 16.5px; font-weight: bold; text-align: center; line-height: 1.15; }
+  .card .suit { text-align: center; font-size: 12.5px; letter-spacing: 2px; opacity: .85; margin: 3px 0 6px; }
+  .card .text { font-size: 13.5px; line-height: 1.35; text-align: center; flex: 1; }
+  .card .rarity { text-align: center; font-size: 11px; letter-spacing: 2px; opacity: .8; }
+  .ember { background: linear-gradient(165deg, #8f3220, #5c1e12 70%); }
+  .tide  { background: linear-gradient(165deg, #1f5d7a, #123a52 70%); }
+  .thorn { background: linear-gradient(165deg, #2e6b34, #173d1e 70%); }
+  .star  { background: linear-gradient(165deg, #5b3a8f, #2f1d52 70%); }
+  .overlay { position: fixed; inset: 0; display: grid; place-items: center; z-index: 5;
+    background: radial-gradient(900px 600px at 50% 40%, rgba(28,52,80,.88), rgba(6,12,20,.96)); }
+  .panel { text-align: center; max-width: 720px; padding: 44px 54px; border-radius: 22px;
+    background: linear-gradient(180deg, rgba(24,44,68,.95), rgba(12,24,40,.97));
+    border: 2px solid #a97c46; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+  .panel .big { font-size: 62px; letter-spacing: 6px; font-variant: small-caps; color: #ffd98a;
+    text-shadow: 0 4px 24px rgba(255,170,60,.5); }
+  .panel p { font-size: 17.5px; line-height: 1.65; color: #e9dcbc; margin: 16px 0; }
+  .panel .rules { text-align: left; font-size: 15.5px; color: #c9d9ea; line-height: 1.75;
+    margin: 10px auto 4px; max-width: 560px; }
+  .btn { font-family: inherit; font-size: 19px; letter-spacing: 1px; cursor: pointer;
+    padding: 14px 38px; border-radius: 13px; border: 2px solid #ffd98a; margin-top: 20px;
+    background: linear-gradient(180deg, #c97a34, #96531f); color: #fff3da; }
+  .btn:hover { filter: brightness(1.15); }
+  .hidden { display: none !important; }
+  .float { position: fixed; font-size: 30px; font-weight: bold; pointer-events: none; z-index: 6;
+    animation: rise 1.1s ease-out forwards; text-shadow: 0 2px 8px rgba(0,0,0,.7); }
+  @keyframes rise { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-64px); } }
+  footer { text-align: center; color: #8fa9c2; font-size: 13.5px; margin-top: 10px; letter-spacing: .5px; }
+</style>
+</head>
+<body>
+<div id="sea"></div>
+<div id="wrap">
+  <header>
+    <h1>Ember &amp; Tide</h1>
+    <div id="turnLabel">Turn 1 · your move</div>
+  </header>
+
+  <section class="side" id="keeperSide">
+    <div class="portrait keeper">🦉</div>
+    <div class="who">
+      <div class="name">The Lantern Keeper</div>
+      <div class="bar keeper"><div id="keeperBar" style="width:100%"></div></div>
+      <div class="hptext"><span id="keeperHp">30 / 30</span> life <span class="shield" id="keeperShield"></span></div>
+    </div>
+    <div class="hand" id="keeperHand"></div>
+  </section>
+
+  <section id="table">
+    <div class="pile"><div class="stack">✦</div><span id="deckCount">deck 20</span></div>
+    <div id="log">The ferry bell rings. Play cards with the mouse or keys 1–5, then end your turn.</div>
+    <div>
+      <div id="energy" title="lantern light"></div>
+      <button id="endTurn">End turn ⏎</button>
+    </div>
+    <div class="pile"><div class="stack" style="background:repeating-linear-gradient(-45deg,#3a4a5c 0 8px,#2b3848 8px 16px)">♻</div><span id="discardCount">discard 0</span></div>
+  </section>
+
+  <section class="side">
+    <div class="portrait">🧭</div>
+    <div class="who">
+      <div class="name">You, the Ferryman</div>
+      <div class="bar"><div id="myBar" style="width:100%"></div></div>
+      <div class="hptext"><span id="myHp">30 / 30</span> life <span class="shield" id="myShield"></span></div>
+    </div>
+    <div style="flex:1"></div>
+  </section>
+  <div id="myHand"></div>
+  <footer>Click a glowing card (or press 1–5) · Enter ends the turn · M mutes the harbour sounds</footer>
+</div>
+
+<div class="overlay" id="titleScreen">
+  <div class="panel">
+    <div class="big">Ember &amp; Tide</div>
+    <p>Every dusk the Lantern Keeper rows out to collect the harbour's light,
+       and every dusk you refuse. Settle it the old way: with cards.</p>
+    <div class="rules">
+      🃏 &nbsp;You and the Keeper start at <b>30 life</b>. First to fall loses the harbour.<br>
+      🔥 &nbsp;Each turn your lanterns refill — spend light to play cards from your hand.<br>
+      🛡 &nbsp;<b>Shield</b> soaks damage before life does, and fades at the start of your turn.<br>
+      🌊 &nbsp;Ember burns, Tide draws and heals, Thorn guards, Star bends the rules.
+    </div>
+    <button class="btn" id="startBtn">Light the lanterns</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="endScreen">
+  <div class="panel">
+    <div class="big" id="endTitle">Dawn breaks</div>
+    <p id="endText"></p>
+    <p id="endStats" style="color:#bcd3e8"></p>
+    <button class="btn" id="againBtn">Row out again</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+// ---------- card pool: name, suit, cost, art, text, effect ----------
+const POOL = [
+  ["Cinder Jab","ember",1,"🔥","Deal 4 damage.",        {dmg:4}],
+  ["Coalbrand","ember",2,"⚔️","Deal 7 damage.",        {dmg:7}],
+  ["Harbour Blaze","ember",3,"🌋","Deal 11 damage.",    {dmg:11}],
+  ["Spark Thief","ember",1,"✨","Deal 2 damage. Draw 1.",{dmg:2,draw:1}],
+  ["Tide Sip","tide",1,"💧","Heal 4 life.",           {heal:4}],
+  ["Moonwell","tide",2,"🌙","Heal 7 life. Draw 1.",   {heal:7,draw:1}],
+  ["Undertow","tide",2,"🌊","Deal 3 damage. Draw 2.", {dmg:3,draw:2}],
+  ["Barnacle Wall","thorn",1,"🐚","Gain 6 shield.",    {shield:6}],
+  ["Kelp Armour","thorn",2,"🌿","Gain 10 shield.",     {shield:10}],
+  ["Thorn Lash","thorn",2,"🌵","Deal 5 damage. Gain 4 shield.",{dmg:5,shield:4}],
+  ["Falling Star","star",3,"☄️","Deal 8 damage. Heal 4.",{dmg:8,heal:4}],
+  ["Second Bell","star",1,"🔔","Gain 1 light. Draw 1.",{light:1,draw:1}],
+  ["Gull's Luck","star",0,"🕊️","Draw 2 cards.",       {draw:2}],
+  ["Lantern Oil","star",1,"🏮","Gain 2 light.",        {light:2}],
+];
+const SUIT_LABEL = {ember:"EMBER", tide:"TIDE", thorn:"THORN", star:"STAR"};
+const MAX_HP = 30;
+
+// seeded rng so screenshot states and tests are reproducible
+function mulberry(seed){ return function(){ seed|=0; seed=seed+0x6D2B79F5|0;
+  let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t;
+  return ((t^t>>>14)>>>0)/4294967296; }; }
+let rng = mulberry(Date.now() % 2147483647);
+
+function buildDeck(){
+  const deck = [];
+  const copies = [3,3,2,2, 2,2,2, 3,2,2, 1,2,2,2];
+  POOL.forEach((c,i)=>{ for(let n=0;n<copies[i];n++) deck.push(i); });
+  for(let i=deck.length-1;i>0;i--){ const j=Math.floor(rng()*(i+1)); [deck[i],deck[j]]=[deck[j],deck[i]]; }
+  return deck;
+}
+function fighter(){ return { hp:MAX_HP, shield:0, deck:buildDeck(), hand:[], discard:[] }; }
+
+let me, keeper, turn, light, maxLight, busy, over, stats;
+const $ = id => document.getElementById(id);
+
+function drawCards(who, n){
+  for(let i=0;i<n;i++){
+    if(who.deck.length===0){ who.deck = who.discard.splice(0); 
+      for(let k=who.deck.length-1;k>0;k--){ const j=Math.floor(rng()*(k+1)); [who.deck[k],who.deck[j]]=[who.deck[j],who.deck[k]]; } }
+    if(who.deck.length && who.hand.length<7) who.hand.push(who.deck.pop());
+  }
+}
+function log(html){ $("log").innerHTML = html; }
+
+// ---------- tiny synth: harbour bells and splashes, no audio files ----------
+let audio = null, muted = false;
+function tone(freq, dur, type, gain){
+  if(muted) return;
+  try{
+    audio = audio || new (window.AudioContext||window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = type||"sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(gain||0.12, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur);
+    o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + dur);
+  }catch(e){ /* silence is also a harbour sound */ }
+}
+const sfx = {
+  play(){ tone(660,.18,"triangle"); tone(990,.22,"sine",.07); },
+  hit(){ tone(160,.25,"sawtooth",.10); },
+  heal(){ tone(523,.3,"sine",.09); setTimeout(()=>tone(784,.35,"sine",.09),120); },
+  shield(){ tone(392,.25,"triangle",.09); },
+  bell(){ tone(880,.6,"sine",.10); tone(1318,.5,"sine",.05); },
+};
+
+function floatText(text, color, anchorId){
+  const a = $(anchorId).getBoundingClientRect();
+  const el = document.createElement("div");
+  el.className = "float"; el.textContent = text; el.style.color = color;
+  el.style.left = (a.left + a.width/2 - 20) + "px";
+  el.style.top = (a.top - 6) + "px";
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(), 1150);
+}
+
+function applyEffect(src, dst, card, srcName, dstName, dstAnchor){
+  const e = card[5]; const bits = [];
+  if(e.dmg){
+    const soaked = Math.min(dst.shield, e.dmg);
+    dst.shield -= soaked; dst.hp -= (e.dmg - soaked);
+    bits.push("deals <b>"+e.dmg+"</b> damage"+(soaked?" ("+soaked+" soaked by shield)":""));
+    floatText("-"+(e.dmg-soaked), "#ff8a6b", dstAnchor); sfx.hit();
+  }
+  if(e.shield){ src.shield += e.shield; bits.push("gains <b>"+e.shield+"</b> shield"); sfx.shield(); }
+  if(e.heal){ src.hp = Math.min(MAX_HP, src.hp + e.heal); bits.push("heals <b>"+e.heal+"</b>"); sfx.heal(); }
+  if(e.draw){ drawCards(src, e.draw); bits.push("draws "+e.draw); }
+  if(e.light && src===me){ light += e.light; bits.push("gains "+e.light+" light"); }
+  log(srcName+" plays <b>"+card[0]+"</b> — "+bits.join(", ")+".");
+}
+
+function render(){
+  $("keeperBar").style.width = Math.max(0,keeper.hp)/MAX_HP*100 + "%";
+  $("myBar").style.width = Math.max(0,me.hp)/MAX_HP*100 + "%";
+  $("keeperHp").textContent = Math.max(0,keeper.hp)+" / "+MAX_HP;
+  $("myHp").textContent = Math.max(0,me.hp)+" / "+MAX_HP;
+  $("keeperShield").textContent = keeper.shield ? "🛡 "+keeper.shield : "";
+  $("myShield").textContent = me.shield ? "🛡 "+me.shield : "";
+  $("deckCount").textContent = "deck "+me.deck.length;
+  $("discardCount").textContent = "discard "+me.discard.length;
+  $("turnLabel").textContent = over ? "The duel is settled"
+    : "Turn "+turn+" · "+(busy ? "the Keeper rows…" : "your move");
+  let lamps = "";
+  for(let i=0;i<Math.max(maxLight,light);i++)
+    lamps += i<light ? "🏮" : '<span class="dim">🏮</span>';
+  $("energy").innerHTML = lamps + '<div style="font-size:13px;letter-spacing:1px;color:#cbb98f">'+light+' / '+maxLight+' light</div>';
+  $("energy").title = light+" of "+maxLight+" lantern light";
+  $("endTurn").disabled = busy || over;
+
+  $("keeperHand").innerHTML = keeper.hand.map(()=>'<div class="back">✦</div>').join("");
+  $("myHand").innerHTML = me.hand.map((ci,idx)=>{
+    const c = POOL[ci], afford = !busy && !over && c[2]<=light;
+    return '<div class="card '+c[1]+(afford?" playable":" unplayable")+'" data-idx="'+idx+'">'
+      + '<div class="cost">'+c[2]+'</div><div class="key">'+(idx+1)+'</div>'
+      + '<div class="art">'+c[3]+'</div><div class="cname">'+c[0]+'</div>'
+      + '<div class="suit">'+SUIT_LABEL[c[1]]+'</div>'
+      + '<div class="text">'+c[4]+'</div>'
+      + '<div class="rarity">'+(c[2]>=3?"✦ ✦ ✦":c[2]===2?"✦ ✦":"✦")+'</div></div>';
+  }).join("");
+  document.querySelectorAll(".card").forEach(el=>{
+    el.addEventListener("click", ()=>playCard(+el.dataset.idx));
+  });
+}
+
+function checkEnd(){
+  if(keeper.hp<=0 || me.hp<=0){
+    over = true;
+    const won = keeper.hp<=0;
+    $("endTitle").textContent = won ? "🌅 Dawn breaks" : "🌑 The light goes out";
+    $("endText").textContent = won
+      ? "The Keeper tips his hat, rows into the mist, and leaves every lantern in the harbour burning. The light is yours — for one more night."
+      : "The Keeper gathers the harbour's light into his boat, lantern by lantern, until the water is dark and very quiet. Tomorrow, you row out again.";
+    $("endStats").textContent = "Settled in "+turn+" turns · you played "+stats.played+
+      " cards · "+stats.damage+" damage dealt · "+Math.max(0,me.hp)+" life remaining";
+    $("endScreen").classList.remove("hidden");
+    sfx.bell(); render(); return true;
+  }
+  return false;
+}
+
+function playCard(idx){
+  if(busy || over) return;
+  const ci = me.hand[idx]; if(ci===undefined) return;
+  const card = POOL[ci];
+  if(card[2] > light){ log("Not enough lantern light for <b>"+card[0]+"</b> — it costs "+card[2]+"."); return; }
+  light -= card[2];
+  me.hand.splice(idx,1); me.discard.push(ci);
+  stats.played++; if(card[5].dmg) stats.damage += card[5].dmg;
+  sfx.play();
+  applyEffect(me, keeper, card, "You", "the Keeper", "keeperSide");
+  render(); checkEnd();
+}
+
+function keeperTurn(){
+  if(over) return;
+  busy = true; keeper.shield = 0; render();
+  let kLight = Math.min(3 + Math.floor((turn-1)/2), 5);
+  const step = () => {
+    if(checkEnd()){ busy=false; render(); return; }
+    // greedy: best damage it can afford, heal when hurt, else shield, else draw
+    let pick = -1, best = -1;
+    keeper.hand.forEach((ci,idx)=>{
+      const c = POOL[ci]; if(c[2] > kLight) return;
+      const e = c[5];
+      let score = (e.dmg||0)*2 + (e.shield||0) + (e.draw||0)*1.5 + (e.light||0);
+      if(keeper.hp <= 12) score += (e.heal||0)*2.2; else score += (e.heal||0)*0.4;
+      if(e.dmg && e.dmg >= me.hp + me.shield) score += 100;
+      if(score > best){ best = score; pick = idx; }
+    });
+    if(pick < 0 || best <= 0){
+      drawCards(keeper, 1);
+      busy = false; turn++;
+      me.shield = 0;
+      maxLight = Math.min(3 + Math.floor((turn-1)/2), 5);
+      light = maxLight;
+      drawCards(me, 2);
+      log("The Keeper banks his oars. <b>Your turn</b> — "+light+" lanterns lit, two fresh cards in hand.");
+      sfx.bell(); render(); return;
+    }
+    const ci = keeper.hand.splice(pick,1)[0];
+    keeper.discard.push(ci); kLight -= POOL[ci][2];
+    if(POOL[ci][5].light) kLight += POOL[ci][5].light;
+    applyEffect(keeper, me, POOL[ci], "The Keeper", "you", "myHand");
+    render();
+    setTimeout(step, 850);
+  };
+  setTimeout(step, 700);
+}
+
+function newGame(seed){
+  if(seed!==undefined) rng = mulberry(seed);
+  me = fighter(); keeper = fighter();
+  turn = 1; maxLight = 3; light = 3; busy = false; over = false;
+  stats = { played:0, damage:0 };
+  drawCards(me, 5); drawCards(keeper, 5);
+  $("endScreen").classList.add("hidden");
+  log("The ferry bell rings. Play cards with the mouse or keys 1–5, then end your turn.");
+  render();
+}
+
+// harbour lanterns drifting behind the table
+(function lanterns(){
+  const sea = $("sea");
+  for(let i=0;i<26;i++){
+    const d = document.createElement("div"); d.className = "lantern";
+    const s = 26 + Math.random()*70;
+    d.style.width = d.style.height = s+"px";
+    d.style.left = Math.random()*98+"vw";
+    d.style.top = (Math.random()*92)+"vh";
+    d.style.opacity = .25 + Math.random()*.5;
+    d.style.animationDelay = (-Math.random()*9)+"s";
+    sea.appendChild(d);
+  }
+})();
+
+$("startBtn").addEventListener("click", ()=>{
+  $("titleScreen").classList.add("hidden"); sfx.bell(); newGame();
+});
+$("againBtn").addEventListener("click", ()=>newGame());
+$("endTurn").addEventListener("click", keeperTurn);
+document.addEventListener("keydown", ev=>{
+  if(!$("titleScreen").classList.contains("hidden")){
+    if(ev.key==="Enter"||ev.key===" "){ $("titleScreen").classList.add("hidden"); newGame(); }
+    return;
+  }
+  if(ev.key>="1" && ev.key<="7") playCard(+ev.key-1);
+  else if(ev.key==="Enter" || ev.key==="e" || ev.key==="E") keeperTurn();
+  else if(ev.key==="m" || ev.key==="M"){ muted=!muted; log(muted?"Harbour sounds muted.":"Harbour sounds on."); }
+});
+
+// deterministic states for screenshots: ?shot=title|battle|win|lose
+(function shot(){
+  const q = new URLSearchParams(location.search).get("shot");
+  if(!q) { newGame(); return; }
+  newGame(20261218);
+  if(q==="title") return;
+  $("titleScreen").classList.add("hidden");
+  if(q==="battle"){
+    turn = 4; maxLight = 4; light = 3;
+    me.hp = 22; me.shield = 6; keeper.hp = 17; keeper.shield = 4;
+    me.hand = [1,6,10,7,12]; keeper.hand = [0,4,8,2];
+    log("The Keeper plays <b>Thorn Lash</b> — deals <b>5</b> damage, gains <b>4</b> shield. <b>Your move</b>, ferryman.");
+    render();
+  } else if(q==="win" || q==="lose"){
+    turn = 9; stats = { played:17, damage:41 };
+    if(q==="win"){ keeper.hp = 0; me.hp = 11; } else { me.hp = 0; keeper.hp = 14; }
+    render(); checkEnd();
+  }
+})();
+</script>
+</body>
+</html>
